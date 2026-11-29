@@ -26,7 +26,7 @@ enum InputBehavior{
     falling
 };
 
-struct InputState{
+struct InputState{//used in hall array and chess now what do we do about that?
   Point point;
   InputBehavior behavior;
 
@@ -311,8 +311,7 @@ void clearDisplay(CRGB leds[64]){
 }
 
 namespace bGames{
-    class Chess{
-      public:
+    namespace Chess{
 
       enum Team{
         RED,
@@ -498,7 +497,7 @@ namespace bGames{
       bGames::Chess::PieceRegistry::Entry* pieceRegEntryInPlay;//goes to chess
       bGames::Chess::PieceRegistry::Entry* castledPiece;//goes to chess
 
-      int getPiecIndexAtPoint(Point point){
+      int getPieceIndexAtPoint(Point point){
         int pieceIndex = -1;
 
         if(pieceRegistry.reg.size() > 0){
@@ -519,7 +518,7 @@ namespace bGames{
 
           int pieceIndex = - 1;
 
-          pieceIndex = getPiecIndexAtPoint(point);
+          pieceIndex = getPieceIndexAtPoint(point);
 
           if(pieceIndex >= 0){
             ifOccupied = true;
@@ -531,7 +530,7 @@ namespace bGames{
       bool ifPieceHasMoves(Point point){
         bool ifPieceHasMoves = false;
 
-        int pieceIndex = getPiecIndexAtPoint(point);
+        int pieceIndex = getPieceIndexAtPoint(point);
 
         if(pieceIndex >= 0){
 
@@ -545,7 +544,7 @@ namespace bGames{
 
       void removeTakenPiece(Point point){
 
-        int pieceIndex = getPiecIndexAtPoint(point);
+        int pieceIndex = getPieceIndexAtPoint(point);
 
         if(pieceIndex >= 0){
           pieceRegistry.reg.erase(pieceRegistry.reg.begin() + pieceIndex);
@@ -564,7 +563,7 @@ namespace bGames{
 
         Team pieceTeam = Team::NONE;
 
-        int pieceIndex = getPiecIndexAtPoint(point);
+        int pieceIndex = getPieceIndexAtPoint(point);
 
         if(pieceIndex >= 0){
           pieceTeam = pieceRegistry.reg[pieceIndex].piece.team;
@@ -577,7 +576,7 @@ namespace bGames{
 
         Piece::Type pieceType = Piece::Type::NONE;
 
-        int pieceIndex = getPiecIndexAtPoint(point);
+        int pieceIndex = getPieceIndexAtPoint(point);
 
         if(pieceIndex >= 0){
           pieceType = pieceRegistry.reg[pieceIndex].piece.type;
@@ -617,7 +616,7 @@ namespace bGames{
 
       PieceRegistry::Entry* getRegEntryAtPoint(Point point){
 
-        int pieceIndex = getPiecIndexAtPoint(point);
+        int pieceIndex = getPieceIndexAtPoint(point);
 
         if(pieceIndex >= 0){
           return &pieceRegistry.reg[pieceIndex];
@@ -766,7 +765,7 @@ namespace bGames{
 
           if(ifOccupied(testPoints[i])){
 
-            testPieceIndex = getPiecIndexAtPoint(testPoints[i]);
+            testPieceIndex = getPieceIndexAtPoint(testPoints[i]);
 
             if((pieceRegistry.reg[testPieceIndex].piece.team != currentTeam) && (testPoints[i].inBounds()) ){
 
@@ -1132,7 +1131,7 @@ namespace bGames{
       }
 
       void movePieceToPoint(Point pieceCurrentPos, Point newPos){
-        int pieceIndex = getPiecIndexAtPoint(pieceCurrentPos);
+        int pieceIndex = getPieceIndexAtPoint(pieceCurrentPos);
 
         if(pieceIndex >= 0){
           pieceRegistry.reg[pieceIndex].point = newPos;
@@ -1253,8 +1252,6 @@ namespace bGames{
         return isInputValid;
     }
 
-    public:
-
       bool processInput(InputState change){//returns true or false if the input is valid
 
         bool isValidInput = false;
@@ -1303,9 +1300,7 @@ namespace bGames{
       GameState getGameState(){
         return gameState;
       }
-      };
-    class EmbeddedChess : public Chess{
-      public:
+
       std::vector<Point> getPiecePositionByTeam(Team team){
 
         std::vector<Point> piecePos;
@@ -1323,7 +1318,7 @@ namespace bGames{
 
         return piecePos;
       }
-    };
+      };
 };
 
 class Display{
@@ -1448,7 +1443,7 @@ class Display{
   }
 };
 
-void displayPath(std::vector<bGames::Chess::Move> path, CRGB leds[64]){ //temporary until animated displays are working
+void setPathToLeds(std::vector<bGames::Chess::Move> path, CRGB leds[64]){ //temporary until animated displays are working
   for(int i = 0; i < path.size(); i++){
 
     CRGB color;
@@ -1479,10 +1474,9 @@ bGames::Chess::GameState gameState;
 HallArray hallArray;
 CRGB leds[64];
 Display display;
-bGames::EmbeddedChess chess;
 
 void showPath(){
-  std::vector<bGames::Chess::Move> moves = chess.getCurrentPiecePath();
+  std::vector<bGames::Chess::Move> moves = bGames::Chess::getCurrentPiecePath();
 
   clearDisplay(leds);
 
@@ -1490,7 +1484,7 @@ void showPath(){
     //display.clear(leds);
     //display.addAnimation(sensorChange[0].point, moves);
     
-    displayPath(moves, leds);
+    setPathToLeds(moves, leds);
   }
   FastLED.show();
 }
@@ -1512,8 +1506,8 @@ void setupChessPiecesRoutine(){
 
   int piecesSetup = 0;
 
-  std::vector<Point> redPos = chess.getPiecePositionByTeam(bGames::Chess::Team::RED);
-  std::vector<Point> bluePos = chess.getPiecePositionByTeam(bGames::Chess::Team::BLUE);
+  std::vector<Point> redPos = bGames::Chess::getPiecePositionByTeam(bGames::Chess::Team::RED);
+  std::vector<Point> bluePos = bGames::Chess::getPiecePositionByTeam(bGames::Chess::Team::BLUE);
 
   for(int i = 0; i < redPos.size(); i++){
 
@@ -1543,9 +1537,9 @@ void setupChessPiecesRoutine(){
 }
 
 void chessRoutine(){
-  if(chess.processInput(sensorChange[0])){//if chess input is valid
+  if(bGames::Chess::processInput(sensorChange[0])){//if chess input is valid
 
-    bGames::Chess::GameState gameState = chess.getGameState();
+    bGames::Chess::GameState gameState = bGames::Chess::getGameState();
 
     switch(gameState){
 
