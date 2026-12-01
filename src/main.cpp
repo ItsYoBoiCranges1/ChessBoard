@@ -490,12 +490,16 @@ namespace bGames{
 
       PieceRegistry pieceRegistry;
       Team currentTeam = RED;
+      Team opponentTeam = BLUE;
       PieceRegistry::Entry& redKing = pieceRegistry.reg[0];
       PieceRegistry::Entry&  blueKing = pieceRegistry.reg[1];
       GameState gameState = awaitingPiecePickup;
       GameState previousGameState;//goes to chess
       bGames::Chess::PieceRegistry::Entry* pieceRegEntryInPlay;//goes to chess
       bGames::Chess::PieceRegistry::Entry* castledPiece;//goes to chess
+      bool inCheck = false;
+      int pieceThreateningKing;
+      std::vector<int> piecesBlockingCheck;
 
       int getPieceIndexAtPoint(Point point){
         int pieceIndex = -1;
@@ -554,8 +558,10 @@ namespace bGames{
       void changeTeam(){
         if(currentTeam == RED){
           currentTeam = BLUE;
+          opponentTeam = RED;
         }else if(currentTeam == BLUE){
           currentTeam = RED;
+          opponentTeam = BLUE;
         }
       }
 
@@ -596,13 +602,13 @@ namespace bGames{
         }
       }
 
-      bool isOccupiedByOpponentKing(Point point, Team team){
+      bool isOccupiedByOpponentKing(Point point){
 
         bool isOccupiedByOpponentKing = false;
 
         if(ifOccupied(point)){      
 
-          if(isOccupiedByOpponent(point, team)){
+          if(isOccupiedByOpponent(point, opponentTeam)){
 
             Piece::Type occupyingPieceType = getPieceType(point);
         
@@ -638,7 +644,7 @@ namespace bGames{
 
               if(isOccupiedByOpponent(testPoints[i], team)){
 
-                if(!isOccupiedByOpponentKing(testPoints[i], team)){
+                if(!isOccupiedByOpponentKing(testPoints[i])){
                     moves.push_back(Move(testPoints[i], Move::CONTESTED));
                 }
               }
@@ -769,7 +775,7 @@ namespace bGames{
 
             if((pieceRegistry.reg[testPieceIndex].piece.team != currentTeam) && (testPoints[i].inBounds()) ){
 
-              if(!isOccupiedByOpponentKing(pieceRegistry.reg[testPieceIndex].point, team)){
+              if(!isOccupiedByOpponentKing(pieceRegistry.reg[testPieceIndex].point)){
 
                 moves.push_back(Move(testPoints[i], Move::CONTESTED));
               }
@@ -888,13 +894,13 @@ namespace bGames{
         return moves;
       }
 
-      void generateStandardPieceMoves(){
+      void generateStandardPieceMoves(Team team){
         for(int i = 0; i < pieceRegistry.reg.size(); i++){
 
           Piece& piece = pieceRegistry.reg[i].piece;
           Point position = pieceRegistry.reg[i].point;
 
-          if(piece.team == currentTeam){
+          if(piece.team == team){
 
             switch(piece.type){
 
@@ -1114,8 +1120,66 @@ namespace bGames{
         }
       }
 
-      void generateMoves(){
-        generateStandardPieceMoves();
+      void calculateCheck(){//modifies inCheck and pieceThreateningKing
+
+        inCheck = false;
+        pieceThreateningKing = 0;
+
+        int pieceRegistrySize = pieceRegistry.reg.size();
+
+        if(pieceRegistrySize > 0){
+          for(int regIterator = 0; regIterator < pieceRegistrySize; regIterator++){
+
+            PieceRegistry::Entry regEntry = pieceRegistry.reg[regIterator];
+
+            if(regEntry.piece.team == currentTeam){
+
+              int registryItemMoveCount = regEntry.piece.moves.size();
+
+              if(registryItemMoveCount > 0){
+
+                for(int moveIterator = 0; moveIterator < registryItemMoveCount; moveIterator++){
+
+                  Point movePoint = regEntry.piece.moves[moveIterator].position;
+
+                  if(isOccupiedByOpponentKing(movePoint)){
+                    pieceThreateningKing = moveIterator;
+                    inCheck = true;
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+
+      void getPiecesBlockingCheck(){
+        piecesBlockingCheck.clear();
+
+        int pieceCount = pieceRegistry.reg.size();
+        for(int pieceIterator = 0; pieceIterator < pieceCount; pieceIterator++){
+
+          PieceRegistry::Entry piece = pieceRegistry.reg[pieceIterator];
+
+          if(piece.piece.team == currentTeam){
+
+            int moveCount = piece.piece.moves.size();
+
+            for(int moveIterator = 0; moveIterator < moveCount; moveIterator++){
+
+              PieceRegistry::Entry kingThreat = pieceRegistry.reg[pieceThreateningKing];
+              
+            }
+          }
+        }
+      }
+
+      std::vector<Move> getValidKingMoves(){
+
+      }
+
+      void generateMoves(Team team){
+        generateStandardPieceMoves(team);
 
         //getPinMoves();
 
@@ -1175,13 +1239,22 @@ namespace bGames{
     }
 
       void completeTurnRoutine(){//goes to interactable chess routine
-      pieceRegEntryInPlay = NULL;
+      pieceRegEntryInPlay = NULL;      
       pieceRegistry.clearMoves();
-      changeTeam();    
-      generateMoves();
+      generateMoves(currentTeam); //generate moves for check
+
+      calculateCheck();
+
+      if(!inCheck){
+        pieceRegistry.clearMoves();
+        changeTeam(); 
+        generateMoves(currentTeam);
+      }else{
+
+
+      }
+      
       changeGameState(awaitingPiecePickup);
-      //clearLeds(leds);
-      //FastLED.show();
     }
 
       bool awaitingCaptureRoutine(InputState change){//goes to interactable chess routine
