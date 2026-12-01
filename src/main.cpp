@@ -498,7 +498,7 @@ namespace bGames{
       bGames::Chess::PieceRegistry::Entry* pieceRegEntryInPlay;//goes to chess
       bGames::Chess::PieceRegistry::Entry* castledPiece;//goes to chess
       bool inCheck = false;
-      int pieceThreateningKing;
+      bGames::Chess::PieceRegistry::Entry* pieceThreateningKing;
       std::vector<int> piecesBlockingCheck;
 
       int getPieceIndexAtPoint(Point point){
@@ -1120,10 +1120,10 @@ namespace bGames{
         }
       }
 
-      void calculateCheck(){//modifies inCheck and pieceThreateningKing
+      void checkIfInCheck(){//modifies inCheck and pieceThreateningKing
 
         inCheck = false;
-        pieceThreateningKing = 0;
+        pieceThreateningKing = NULL;
 
         int pieceRegistrySize = pieceRegistry.reg.size();
 
@@ -1143,7 +1143,7 @@ namespace bGames{
                   Point movePoint = regEntry.piece.moves[moveIterator].position;
 
                   if(isOccupiedByOpponentKing(movePoint)){
-                    pieceThreateningKing = moveIterator;
+                    pieceThreateningKing = &pieceRegistry.reg[regIterator];
                     inCheck = true;
                   }
                 }
@@ -1153,22 +1153,30 @@ namespace bGames{
         }
       }
 
-      void getPiecesBlockingCheck(){
+      void generateExcapeCheckMoves(){
+
+        std::vector<Move> movesToEscapeCheck;
+
         piecesBlockingCheck.clear();
 
         int pieceCount = pieceRegistry.reg.size();
+
         for(int pieceIterator = 0; pieceIterator < pieceCount; pieceIterator++){
 
-          PieceRegistry::Entry piece = pieceRegistry.reg[pieceIterator];
+          PieceRegistry::Entry regEntry = pieceRegistry.reg[pieceIterator];
 
-          if(piece.piece.team == currentTeam){
+          if(regEntry.piece.team == currentTeam){
 
-            int moveCount = piece.piece.moves.size();
+            int moveCount = regEntry.piece.moves.size();
 
-            for(int moveIterator = 0; moveIterator < moveCount; moveIterator++){
+            for(int moveIterator = 0; moveIterator < moveCount; moveIterator++){//check to see if attacking piece can be taken
 
-              PieceRegistry::Entry kingThreat = pieceRegistry.reg[pieceThreateningKing];
-              
+              Move move = regEntry.piece.moves[moveIterator];
+
+              if(pieceThreateningKing->point == move.position){
+
+                movesToEscapeCheck.push_back(move);
+              }
             }
           }
         }
@@ -1238,20 +1246,19 @@ namespace bGames{
       return isValidSensorChange;
     }
 
-      void completeTurnRoutine(){//goes to interactable chess routine
+      void completeTurnRoutine(){
       pieceRegEntryInPlay = NULL;      
       pieceRegistry.clearMoves();
-      generateMoves(currentTeam); //generate moves for check
+      generateMoves(currentTeam); //generate moves to check if in check
 
-      calculateCheck();
+      checkIfInCheck();
+      
+      pieceRegistry.clearMoves();
+      changeTeam(); 
+      generateMoves(currentTeam);
 
-      if(!inCheck){
-        pieceRegistry.clearMoves();
-        changeTeam(); 
-        generateMoves(currentTeam);
-      }else{
-
-
+      if(inCheck){
+        generateExcapeCheckMoves();
       }
       
       changeGameState(awaitingPiecePickup);
