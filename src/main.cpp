@@ -416,6 +416,21 @@ namespace bGames{
         }
       };
 
+      struct PieceMove{//idk what else to do here lol
+        int pieceId = -1;
+        std::vector<Move> moves;
+
+        PieceMove(int _pieceId, Move _move){
+          pieceId = _pieceId;
+          moves.push_back(_move);
+        }
+
+        PieceMove(int _pieceId, std::vector<Move> _move){
+          pieceId = _pieceId;
+          moves = _move;
+        }
+      };
+
       struct PieceRegistry{
 
         struct Entry{
@@ -498,8 +513,9 @@ namespace bGames{
       bGames::Chess::PieceRegistry::Entry* pieceRegEntryInPlay;//goes to chess
       bGames::Chess::PieceRegistry::Entry* castledPiece;//goes to chess
       bool inCheck = false;
-      bGames::Chess::PieceRegistry::Entry* pieceThreateningKing;
-      std::vector<int> piecesBlockingCheck;
+      int pieceThreateningKing = -1;
+      std::vector<int> piecesBlockingCheckingPiece;
+      std::vector<int> piecesThreatingCheckingPiece;
 
       int getPieceIndexAtPoint(Point point){
         int pieceIndex = -1;
@@ -1123,7 +1139,7 @@ namespace bGames{
       void checkIfInCheck(){//modifies inCheck and pieceThreateningKing
 
         inCheck = false;
-        pieceThreateningKing = NULL;
+        pieceThreateningKing = -1;
 
         int pieceRegistrySize = pieceRegistry.reg.size();
 
@@ -1143,7 +1159,7 @@ namespace bGames{
                   Point movePoint = regEntry.piece.moves[moveIterator].position;
 
                   if(isOccupiedByOpponentKing(movePoint)){
-                    pieceThreateningKing = &pieceRegistry.reg[regIterator];
+                    pieceThreateningKing = regIterator;
                     inCheck = true;
                   }
                 }
@@ -1155,13 +1171,13 @@ namespace bGames{
 
       void generateExcapeCheckMoves(){
 
-        std::vector<Move> movesToEscapeCheck;
+        std::vector<PieceMove> movesToEscapeCheck;
 
-        piecesBlockingCheck.clear();
+        piecesBlockingCheckingPiece.clear();
 
         int pieceCount = pieceRegistry.reg.size();
 
-        for(int pieceIterator = 0; pieceIterator < pieceCount; pieceIterator++){
+        for(int pieceIterator = 0; pieceIterator < pieceCount; pieceIterator++){//check to see if attacking piece can be taken
 
           PieceRegistry::Entry regEntry = pieceRegistry.reg[pieceIterator];
 
@@ -1169,18 +1185,46 @@ namespace bGames{
 
             int moveCount = regEntry.piece.moves.size();
 
-            for(int moveIterator = 0; moveIterator < moveCount; moveIterator++){//check to see if attacking piece can be taken
+            for(int moveIterator = 0; moveIterator < moveCount; moveIterator++){
 
               Move move = regEntry.piece.moves[moveIterator];
 
-              if(pieceThreateningKing->point == move.position){
+              if(pieceRegistry.reg[pieceThreateningKing].point == move.position){
 
-                movesToEscapeCheck.push_back(move);
+                movesToEscapeCheck.push_back(PieceMove(pieceIterator, move));
               }
             }
           }
         }
+
+
       }
+
+      /*
+
+        Ways of getting out of check:
+          moving king out of offending piece's path
+          taking offending piece
+          blocking offending piece
+          
+
+        after piece placed
+        clear moves
+        change team
+        generate all piece moves
+
+        check if any current piece paths intersect with opponent king position, if any do set piece to pieceThreateningKing and in check to true
+
+        check if any pieces can take offending piece add them to piecesThreatingCheckingPiece add move to escapeCheckMoveList
+
+        check if any pieces can block offending piece add them to piecesBlockingCheckingPiece add move to escapeCheckMoveList
+        
+        remove any opponent king moves that intersect with current piece moves if a king move does not intersect add move to escapeCheckMoveList
+
+        clear all moves
+
+        set moves to escapeCheckMoveList;
+      */
 
       std::vector<Move> getValidKingMoves(){
 
