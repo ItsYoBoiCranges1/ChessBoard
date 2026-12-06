@@ -503,17 +503,26 @@ namespace bGames{
         awaitingCastleCompletion
       };
 
+      int getPieceCount(){
+        return pieceRegistry.reg.size();
+      }
+
+      Point getPiecePosition(int pieceIndex){//use this more
+        return pieceRegistry.reg[pieceIndex].point;
+      }
+
       PieceRegistry pieceRegistry;
       Team currentTeam = RED;
       Team opponentTeam = BLUE;
       PieceRegistry::Entry& redKing = pieceRegistry.reg[0];
       PieceRegistry::Entry&  blueKing = pieceRegistry.reg[1];
+      PieceRegistry::Entry& currentSideKing;
       GameState gameState = awaitingPiecePickup;
       GameState previousGameState;//goes to chess
       bGames::Chess::PieceRegistry::Entry* pieceRegEntryInPlay;//goes to chess
       bGames::Chess::PieceRegistry::Entry* castledPiece;//goes to chess
       bool inCheck = false;
-      int pieceThreateningKing = -1;
+      std::vector<int> piecesThreateningKing;
       std::vector<int> piecesBlockingCheckingPiece;
       std::vector<int> piecesThreatingCheckingPiece;
 
@@ -522,10 +531,10 @@ namespace bGames{
 
         if(pieceRegistry.reg.size() > 0){
 
-          for(int i = 0; i < pieceRegistry.reg.size(); i++){
+          for(int regIterator = 0; regIterator < pieceRegistry.reg.size(); regIterator++){
 
-            if(point == pieceRegistry.reg[i].point){
-              pieceIndex = i;
+            if(point == pieceRegistry.reg[regIterator].point){
+              pieceIndex = regIterator;
               break;
             }
           }
@@ -575,9 +584,11 @@ namespace bGames{
         if(currentTeam == RED){
           currentTeam = BLUE;
           opponentTeam = RED;
+          currentSideKing = redKing;
         }else if(currentTeam == BLUE){
           currentTeam = RED;
           opponentTeam = BLUE;
+          currentSideKing = blueKing;
         }
       }
 
@@ -645,8 +656,8 @@ namespace bGames{
         }
       }
     
-      std::vector<Move> getPathFromStraightLine(Point start, Point stop, Team team){
-        std::vector<Point> testPoints = generateStraightLine(start, stop, true);
+      std::vector<Move> getPathFromStraightLine(Point start, Point stop, Team team, bool isEndInclusive){
+        std::vector<Point> testPoints = generateStraightLine(start, stop, isEndInclusive);
         std::vector<Move> moves;
         bool pathIsBlocked = false;
 
@@ -660,9 +671,7 @@ namespace bGames{
 
               if(isOccupiedByOpponent(testPoints[i], team)){
 
-                if(!isOccupiedByOpponentKing(testPoints[i])){
-                    moves.push_back(Move(testPoints[i], Move::CONTESTED));
-                }
+                moves.push_back(Move(testPoints[i], Move::CONTESTED));
               }
             }else{
                 moves.push_back(Move(testPoints[i], Move::UNCONTESTED));
@@ -704,25 +713,25 @@ namespace bGames{
       std::vector<Move> generateStraightMoves(Team team, Point startingPoint){
         std::vector<Move> moves;
 
-        std::vector<Move> posXMoves = getPathFromStraightLine(startingPoint, Point(8, startingPoint.y), team);
+        std::vector<Move> posXMoves = getPathFromStraightLine(startingPoint, Point(8, startingPoint.y), team, true);
 
         if(posXMoves.size() > 0){
           moves.insert(moves.end(), posXMoves.begin(), posXMoves.end());
         }
 
-        std::vector<Move> negXMoves = getPathFromStraightLine(startingPoint, Point(1, startingPoint.y), team);
+        std::vector<Move> negXMoves = getPathFromStraightLine(startingPoint, Point(1, startingPoint.y), team, true);
 
         if(negXMoves.size() > 0){
           moves.insert(moves.end(), negXMoves.begin(), negXMoves.end());
         }
 
-        std::vector<Move> posYMoves = getPathFromStraightLine(startingPoint, Point(startingPoint.x, 8), team);
+        std::vector<Move> posYMoves = getPathFromStraightLine(startingPoint, Point(startingPoint.x, 8), team, true);
 
         if(posYMoves.size() > 0){
           moves.insert(moves.end(), posYMoves.begin(), posYMoves.end());
         }
 
-        std::vector<Move> negYMoves = getPathFromStraightLine(startingPoint, Point(startingPoint.x, 1), team);
+        std::vector<Move> negYMoves = getPathFromStraightLine(startingPoint, Point(startingPoint.x, 1), team, true);
 
         if(negYMoves.size() > 0){
           moves.insert(moves.end(), negYMoves.begin(), negYMoves.end());
@@ -791,10 +800,7 @@ namespace bGames{
 
             if((pieceRegistry.reg[testPieceIndex].piece.team != currentTeam) && (testPoints[i].inBounds()) ){
 
-              if(!isOccupiedByOpponentKing(pieceRegistry.reg[testPieceIndex].point)){
-
-                moves.push_back(Move(testPoints[i], Move::CONTESTED));
-              }
+              moves.push_back(Move(testPoints[i], Move::CONTESTED));
             }
           }
         }
@@ -1072,15 +1078,7 @@ namespace bGames{
 
       void getPinMoves(){
 
-        Point kingPos;
-
-        if(currentTeam == Team::RED){
-
-          kingPos = redKing.point;
-        }else{
-
-          kingPos = blueKing.point;
-        }
+        Point kingPos = currentSideKing.point;
 
         getStraightPinnedPath(generateStraightLine(kingPos, Point(kingPos.x,8), true));
         getStraightPinnedPath(generateStraightLine(kingPos, Point(kingPos.x,1), true));
@@ -1136,68 +1134,75 @@ namespace bGames{
         }
       }
 
-      void checkIfInCheck(){//modifies inCheck and pieceThreateningKing
+      //if piece paths intersect with point
+      //get piece that intersects with point
 
-        inCheck = false;
-        pieceThreateningKing = -1;
+      bool ifPathIntersectsWithPoint(std::vector<Move> moves, Point point){//use this everywhere lol
+        bool ifIntersects = false;
+
+        int moveCount = moves.size();
+
+        for(int moveIterator = 0; moveIterator < moveCount; moveIterator++){
+
+          if(moves[moveIterator].position == point){
+
+            ifIntersects = true;
+          }
+        }
+
+        return ifIntersects;
+      }
+
+      std::vector<int> getPiecesThatIntersectWithPoint(Point point){
+
+        std::vector<int> pieces;
 
         int pieceRegistrySize = pieceRegistry.reg.size();
 
         if(pieceRegistrySize > 0){
           for(int regIterator = 0; regIterator < pieceRegistrySize; regIterator++){
-
             PieceRegistry::Entry regEntry = pieceRegistry.reg[regIterator];
 
-            if(regEntry.piece.team == currentTeam){
-
-              int registryItemMoveCount = regEntry.piece.moves.size();
-
-              if(registryItemMoveCount > 0){
-
-                for(int moveIterator = 0; moveIterator < registryItemMoveCount; moveIterator++){
-
-                  Point movePoint = regEntry.piece.moves[moveIterator].position;
-
-                  if(isOccupiedByOpponentKing(movePoint)){
-                    pieceThreateningKing = regIterator;
-                    inCheck = true;
-                  }
-                }
-              }
+            if(ifPathIntersectsWithPoint(regEntry.piece.moves, point)){
+              pieces.push_back(regIterator);
             }
           }
         }
+
+        return pieces;
       }
 
-      void generateExcapeCheckMoves(){
+      std::vector<int> getPiecesThatIntersectWithPointByTeam(Team team, Point point){
 
-        std::vector<PieceMove> movesToEscapeCheck;
+        std::vector<int> pieceList;
 
-        piecesBlockingCheckingPiece.clear();
+        std::vector<int> oldPieceList = getPiecesThatIntersectWithPoint(point);
 
-        int pieceCount = pieceRegistry.reg.size();
+        int pieceCount = oldPieceList.size();
 
-        for(int pieceIterator = 0; pieceIterator < pieceCount; pieceIterator++){//check to see if attacking piece can be taken
+        for(int pieceIterator = 0; pieceIterator < pieceCount; pieceIterator++){
 
-          PieceRegistry::Entry regEntry = pieceRegistry.reg[pieceIterator];
+          if(pieceRegistry.reg[oldPieceList[pieceIterator]].piece.team == team){
 
-          if(regEntry.piece.team == currentTeam){
-
-            int moveCount = regEntry.piece.moves.size();
-
-            for(int moveIterator = 0; moveIterator < moveCount; moveIterator++){
-
-              Move move = regEntry.piece.moves[moveIterator];
-
-              if(pieceRegistry.reg[pieceThreateningKing].point == move.position){
-
-                movesToEscapeCheck.push_back(PieceMove(pieceIterator, move));
-              }
-            }
+            pieceList.push_back(pieceIterator);
           }
         }
 
+        return pieceList;
+      }
 
+      void checkIfInCheck(){//modifies inCheck and piecesThreateningKing
+
+        inCheck = false;
+        piecesThreateningKing.clear();
+
+        Point kingPos = currentSideKing.point;
+
+        piecesThreateningKing = getPiecesThatIntersectWithPointByTeam(opponentTeam, kingPos);
+
+        if(piecesThreateningKing.size() > 0){
+          inCheck = true;
+        }
       }
 
       /*
@@ -1213,7 +1218,7 @@ namespace bGames{
         change team
         generate all piece moves
 
-        check if any current piece paths intersect with opponent king position, if any do set piece to pieceThreateningKing and in check to true
+        check if any current piece paths intersect with opponent king position, if any do set piece to piecesThreateningKing and in check to true
 
         check if any pieces can take offending piece add them to piecesThreatingCheckingPiece add move to escapeCheckMoveList
 
@@ -1226,24 +1231,12 @@ namespace bGames{
         set moves to escapeCheckMoveList;
       */
 
-      std::vector<Move> getValidKingMoves(){
-
-      }
-
       void generateMoves(Team team){
         generateStandardPieceMoves(team);
 
         //getPinMoves();
 
         //generateCastleMoves();
-      }
-
-      int getPieceCount(){
-        return pieceRegistry.reg.size();
-      }
-
-      Point getPiecePosition(int pieceIndex){
-        return pieceRegistry.reg[pieceIndex].point;
       }
 
       void movePieceToPoint(Point pieceCurrentPos, Point newPos){
@@ -1290,19 +1283,75 @@ namespace bGames{
       return isValidSensorChange;
     }
 
+      std::vector<Move> getKingMovesToEscapeCheck(){
+        std::vector<Move> validMoves;
+
+        if(piecesThreateningKing.size() == 0){
+
+          int moveCount = currentSideKing.piece.moves.size();
+
+          for(int moveIterator = 0; moveIterator < moveCount; moveIterator++){
+
+            Point point = currentSideKing.piece.moves[moveIterator].position;
+
+            int numOfPiecesContestingKingMove = getPiecesThatIntersectWithPointByTeam(opponentTeam, point).size();
+
+            if(!numOfPiecesContestingKingMove < 0){
+
+              validMoves.push_back(Move(point, Move::UNCONTESTED));
+            }
+          }
+        }
+
+        return validMoves;
+      }
+
+      std::vector<Move> getBlockableMoves(){
+
+        std::vector<Move> moves;
+
+        int pieceThreateningKingCount = piecesThreateningKing.size();
+
+        bool pieceTypeHasStraightPath = false;
+        bool pieceTypeHasDiagnalPath = false;
+
+        if(pieceThreateningKingCount == 0){
+
+          PieceRegistry::Entry regEntry =  pieceRegistry.reg[piecesThreateningKing[0]];
+
+          Piece::Type pieceType = regEntry.piece.type;
+
+          pieceTypeHasDiagnalPath = isDiagnalPiece(pieceType);
+          pieceTypeHasStraightPath = isStraightPiece(pieceType);
+
+          if(pieceTypeHasStraightPath || pieceTypeHasDiagnalPath){
+
+            moves = getPathFromStraightLine(currentSideKing.point, regEntry.point, currentTeam, false);
+          }
+        }
+
+        return moves;
+      }
+
+      void getMovesToEscapeCheck(){
+
+        std::vector<Move> validKingMoves = getKingMovesToEscapeCheck();
+
+
+      }
+
       void completeTurnRoutine(){
       pieceRegEntryInPlay = NULL;      
       pieceRegistry.clearMoves();
-      generateMoves(currentTeam); //generate moves to check if in check
+
+      changeTeam();
+      generateMoves(currentTeam);
+      generateMoves(opponentTeam);
 
       checkIfInCheck();
-      
-      pieceRegistry.clearMoves();
-      changeTeam(); 
-      generateMoves(currentTeam);
 
       if(inCheck){
-        generateExcapeCheckMoves();
+        getMovesToEscapeCheck();
       }
       
       changeGameState(awaitingPiecePickup);
@@ -1613,7 +1662,7 @@ void showPath(){
   FastLED.show();
 }
 
-bool isPieceSetup(Point point){
+bool ifSquareIsOn(Point point){
 
   bool pieceIsSetup = false;
 
@@ -1635,7 +1684,7 @@ void setupChessPiecesRoutine(){
 
   for(int i = 0; i < redPos.size(); i++){
 
-    if(isPieceSetup(redPos[i])){
+    if(ifSquareIsOn(redPos[i])){
       piecesSetup++;
       setLedColor(redPos[i], CRGB::Black, leds);
     }else{
@@ -1645,7 +1694,7 @@ void setupChessPiecesRoutine(){
 
   for(int i = 0; i < bluePos.size(); i++){
 
-    if(isPieceSetup(bluePos[i])){
+    if(ifSquareIsOn(bluePos[i])){
       piecesSetup++;
       setLedColor(bluePos[i], CRGB::Black, leds);
     }else{
