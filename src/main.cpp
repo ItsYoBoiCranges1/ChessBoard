@@ -394,6 +394,15 @@ namespace bGames{
         Piece& operator=(Piece&& other) noexcept = default;
         ~Piece() = default;
 
+        Piece(Piece _piece, std::vector<Move> _moves){
+
+          type = _piece.type;
+          team = _piece.team;
+          isFirstMove = _piece.isFirstMove;
+
+          moves = _moves;
+        }
+
         bool operator==(const Piece& other) const{
           return (type == other.type) && (team == other.team);
         }
@@ -503,20 +512,12 @@ namespace bGames{
         awaitingCastleCompletion
       };
 
-      int getPieceCount(){
-        return pieceRegistry.reg.size();
-      }
-
-      Point getPiecePosition(int pieceIndex){//use this more
-        return pieceRegistry.reg[pieceIndex].point;
-      }
-
       PieceRegistry pieceRegistry;
       Team currentTeam = RED;
       Team opponentTeam = BLUE;
       PieceRegistry::Entry& redKing = pieceRegistry.reg[0];
       PieceRegistry::Entry&  blueKing = pieceRegistry.reg[1];
-      PieceRegistry::Entry& currentSideKing;
+      PieceRegistry::Entry& currentSideKing = redKing;
       GameState gameState = awaitingPiecePickup;
       GameState previousGameState;//goes to chess
       bGames::Chess::PieceRegistry::Entry* pieceRegEntryInPlay;//goes to chess
@@ -525,6 +526,14 @@ namespace bGames{
       std::vector<int> piecesThreateningKing;
       std::vector<int> piecesBlockingCheckingPiece;
       std::vector<int> piecesThreatingCheckingPiece;
+
+      Point getPiecePosition(int pieceIndex){//use this more
+        return pieceRegistry.reg[pieceIndex].point;
+      }
+
+      int getPieceCount(){
+        return pieceRegistry.reg.size();
+      }
 
       int getPieceIndexAtPoint(Point point){
         int pieceIndex = -1;
@@ -1333,10 +1342,43 @@ namespace bGames{
         return moves;
       }
 
+      std::vector<PieceRegistry::Entry> checkIfPathBlocked(){
+
+        std::vector<PieceRegistry::Entry> piecesThatBlock;
+
+        std::vector<Move> blockableMoves = getBlockableMoves();
+
+        int blockableMoveCount = blockableMoves.size();
+
+        int pieceCount = getPieceCount();
+
+        for(int blockableMoveIterator = 0; blockableMoveIterator < blockableMoveCount; blockableMoveIterator++){
+
+          for(int pieceIterator = 0; pieceIterator < pieceCount; pieceIterator++){
+
+            PieceRegistry::Entry piece = pieceRegistry.reg[pieceIterator];
+
+            if(piece.piece.team == currentTeam){
+
+              int pieceMoveSize = piece.piece.moves.size();
+
+              for(int pieceMoveIterator = 0; pieceMoveIterator < pieceMoveSize; pieceMoveIterator++){
+
+                if(blockableMoves[blockableMoveIterator].position == piece.piece.moves[pieceMoveIterator].position){
+                  
+                }
+              }
+            }
+          }
+        }
+
+
+        return piecesThatBlock;
+      }
+
       void getMovesToEscapeCheck(){
 
         std::vector<Move> validKingMoves = getKingMovesToEscapeCheck();
-
 
       }
 
