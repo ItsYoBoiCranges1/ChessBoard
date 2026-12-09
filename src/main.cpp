@@ -1342,9 +1342,7 @@ namespace bGames{
         return moves;
       }
 
-      std::vector<PieceRegistry::Entry> checkIfPathBlocked(){
-
-        std::vector<PieceRegistry::Entry> piecesThatBlock;
+      void trimBlockingCheckMoves(){
 
         std::vector<Move> blockableMoves = getBlockableMoves();
 
@@ -1356,7 +1354,7 @@ namespace bGames{
 
           for(int pieceIterator = 0; pieceIterator < pieceCount; pieceIterator++){
 
-            PieceRegistry::Entry piece = pieceRegistry.reg[pieceIterator];
+            PieceRegistry::Entry& piece = pieceRegistry.reg[pieceIterator];
 
             if(piece.piece.team == currentTeam){
 
@@ -1364,22 +1362,28 @@ namespace bGames{
 
               for(int pieceMoveIterator = 0; pieceMoveIterator < pieceMoveSize; pieceMoveIterator++){
 
-                if(blockableMoves[blockableMoveIterator].position == piece.piece.moves[pieceMoveIterator].position){
-                  
+                bool validMove = false;
+
+                std::vector<bGames::Chess::Move>& moves = piece.piece.moves;
+
+                if(blockableMoves[blockableMoveIterator].position == moves[pieceMoveIterator].position){
+
+                  validMove = true;
+                }
+
+                if(!validMove){
+                  moves.erase(moves.begin() + pieceMoveIterator);
                 }
               }
             }
           }
         }
-
-
-        return piecesThatBlock;
       }
 
       void getMovesToEscapeCheck(){
 
         std::vector<Move> validKingMoves = getKingMovesToEscapeCheck();
-
+        trimBlockingCheckMoves();
       }
 
       void completeTurnRoutine(){
@@ -1391,6 +1395,10 @@ namespace bGames{
       generateMoves(opponentTeam);
 
       checkIfInCheck();
+
+      pieceRegistry.clearMoves();
+
+      generateMoves(currentTeam);
 
       if(inCheck){
         getMovesToEscapeCheck();
